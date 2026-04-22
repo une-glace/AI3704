@@ -1,0 +1,245 @@
+\documentclass{article}
+\usepackage{ctex}     % 导入 ctex 宏包
+\usepackage{amsmath}  % 提供数学公式排版功能
+\usepackage{amssymb}  % 提供额外的数学符号
+\usepackage{graphicx} % 插入图片
+\usepackage{float}    % 图表位置
+\usepackage{geometry} % 控制页面布局
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{xcolor}
+\geometry{a4paper, margin=1in} % 设置纸张大小和边距
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=5pt,
+    backgroundcolor=\color{white},
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    frame=single,
+    tabsize=2,
+    captionpos=b,
+    breaklines=true,
+    breakatwhitespace=false,
+    escapeinside={\%*}{*)}
+}
+
+% 设置中文字体为楷体
+\setCJKmainfont{KaiTi} % 设置主字体为楷体
+\setCJKsansfont{KaiTi} % 设置无衬线字体为楷体
+\setCJKmonofont{KaiTi} % 设置等宽字体为楷体
+
+\title{AI3704大作业一：网络系统半实物仿真}
+\author{
+    成员：叶允卉~523030910003 \\
+         李青雅~523030910004 \\
+         林嘉豪~523030910110 \\
+}
+\date{\today} % 自动插入今天的日期
+
+\begin{document}
+
+\maketitle
+\newpage
+\tableofcontents % 生成目录
+\newpage
+
+\section{成员分工}
+\begin{itemize}
+    \item 叶允卉：撰写端到端实验测量部分的报告内容。
+    \item 李青雅：负责系统搭建与网络通信配置，完成了设备 A（Windows）的环境配置，端到端时延测量与网络通信性能分析，并撰写了系统搭建部分的报告内容。
+    \item 林嘉豪：负责开放性问题拓展学习，修改代码引入噪声干扰，设计并执行了不同控制频率与滤波算法的对照实验，并撰写了实验结果与分析部分的报告内容。
+\end{itemize}
+
+\section{搭建WCPS-EC半实物仿真系统}
+
+\subsection{终端运行截图}
+在系统顺利运行期间，我们在设备 A（Windows）和设备 B（Linux 虚拟机）的终端上分别运行了通信程序和控制算法。以下是终端的运行截图。
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/vm/win.png}
+        \caption{设备 A (Windows) 终端运行截图}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/vm/linux.png}
+        \caption{设备 B (Linux 虚拟机) 终端运行截图}
+    \end{minipage}
+\end{figure}
+
+\subsection{MATLAB 关节控制输出结果}
+MATLAB 主程序运行结束后，输出了机械臂关节位置跟踪控制的仿真结果，如下图所示。可以看到实际的关节角度（蓝色实线）能够较好地跟踪目标角度（绿色虚线）。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{../figs/vm/result.png}
+    \caption{MATLAB 关节控制输出结果}
+\end{figure}
+
+\subsection{系统搭建过程及配置说明}
+\subsubsection{设备配置}
+\begin{itemize}
+    \item \textbf{设备 A（客户端）}：使用本地 Windows 计算机，安装了 MATLAB 2023a 及 Robotics Toolbox 工具箱。主要负责运行 \texttt{p560\_simulation\_main\_position.m} 仿真主程序以及 \texttt{file\_access\_client.py} 客户端通信脚本。
+    \item \textbf{设备 B（服务端）}：使用 Linux 虚拟机（Ubuntu），安装了 Python 3 环境。主要负责运行 \texttt{controller\_py3\_PID.py} 接收传感器数据并计算控制指令。
+\end{itemize}
+
+\subsubsection{网络配置与通信流程}
+为了实现设备 A 和设备 B 之间的跨平台网络化控制，我们进行了如下网络配置：
+\begin{enumerate}
+    \item \textbf{虚拟机网络设置}：将 Linux 虚拟机的网络适配器配置为 NAT 模式（也测试了桥接模式和云服务器公网），并通过 \texttt{ifconfig} 命令获取其局域网 IP 地址（例如 \texttt{192.168.160.129}）。
+    \item \textbf{防火墙配置}：在 Linux 虚拟机中放行了 TCP 8000 端口（或临时关闭防火墙），确保设备 A 能够成功建立 Socket 连接。如果是云服务器，还需要在安全组中放行 8000 端口。
+    \item \textbf{代码参数修改}：将设备 A 上的 \texttt{file\_access\_client.py} 的 \texttt{server\_address} 修改为设备 B 的实际 IP 地址。修复了 Python 3 环境下的 \texttt{bytes} 编码解码问题。
+    \item \textbf{运行顺序}：首先在设备 B 上启动服务端程序监听 8000 端口，然后在设备 A 上运行通信脚本，最后启动 MATLAB 仿真模型，完成闭环控制。
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{../figs/controller.png}
+    \caption{系统控制器架构相关截图}
+\end{figure}
+
+\section{网络通信对系统的影响}
+\subsection{端到端时延测量}
+为量化网络通信对闭环控制性能的影响，我们在设备 A 的套接字客户端中加入了端到端时延打点逻辑。具体做法是：在每一轮读取到新的传感器数据后，记录发送前时间戳 $t_s$，完成一次 ``发送传感器数据$\rightarrow$服务端计算$\rightarrow$接收控制指令'' 后记录时间戳 $t_e$，并计算本轮端到端时延
+\[
+L_{e2e} = (t_e - t_s)\times 1000\ \text{ms}.
+\]
+每轮时延被追加写入日志文件，随后使用 \texttt{solve\_log.py} 计算统计指标（最大值、最小值、均值、中位数、标准差、95\% 分位、99\% 分位）。
+
+\begin{table}[H]
+    \centering
+    \caption{不同通信场景下端到端时延统计结果}
+    \begin{tabular}{|c|c|c|c|c|c|}
+        \hline
+        场景 & 样本数 & 平均时延(ms) & 中位时延(ms) & 95\%分位(ms) & 最大时延(ms) \\
+        \hline
+        本地网络/虚拟机场景（VM） & 83 & 40.00 & 24.41 & 143.54 & 215.97 \\
+        \hline
+        公网云服务器场景（Aliyun） & 51 & 86.41 & 65.19 & 105.88 & 1084.18 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/latency/vm.png}
+        \caption{VM 场景时延统计输出}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/latency/ali.png}
+        \caption{Aliyun 场景时延统计输出}
+    \end{minipage}
+\end{figure}
+
+从结果可见，公网云服务器场景的平均时延与中位时延均显著高于本地网络/虚拟机场景，并且出现了 $1084.18$ms 的长尾峰值。这说明跨公网路径在路由跳数、排队与拥塞抖动方面对实时控制回路影响更明显，可能导致控制指令反馈不稳定，降低跟踪性能。
+
+\subsection{网络通信性能分析}
+为了进一步理解时延差异的来源，我们使用 Wireshark 对两种场景进行了抓包分析。抓包结果显示，系统当前采用 ``每轮控制一次 TCP 短连接'' 的通信方式，即每个控制周期都会经历 \texttt{SYN/SYN-ACK/ACK} 建连、\texttt{PSH-ACK} 数据交换以及 \texttt{FIN-ACK} 断连过程。
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/ws/vm.png}
+        \caption{VM 场景 Wireshark 抓包}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../figs/ws/ali.png}
+        \caption{Aliyun 场景 Wireshark 抓包}
+    \end{minipage}
+\end{figure}
+
+结合抓包与时延统计可得到以下结论：
+\begin{enumerate}
+    \item \textbf{短连接开销明显}：高频控制下重复建连/断连会引入额外时延与抖动，且该开销在弱网络环境中会被进一步放大。
+    \item \textbf{公网路径长尾更突出}：Aliyun 场景中存在突发大时延，反映了公网链路中更强的不确定性（拥塞、路由波动、主机负载等）。
+    \item \textbf{通信质量直接影响闭环控制}：当端到端时延波动变大时，控制回路等效延迟上升，系统更容易出现响应滞后与跟踪误差增大。
+\end{enumerate}
+
+基于上述分析，后续可从两方面优化：其一，将每轮短连接改为持久连接（长连接），降低握手开销；其二，在控制器设计中显式考虑时延与抖动（如时延补偿、预测控制或带时间戳的缓冲策略），提升网络化控制系统在非理想网络下的稳定性与鲁棒性。
+
+\section{开放性问题拓展学习：系统鲁棒性与噪声干扰实验}
+为了进一步探究网络系统半实物仿真（WCPS-EC）在非理想物理与网络环境下的鲁棒性，我们对原始代码进行了修改，引入了物理过程干扰与网络传输噪声，并开展了不同控制频率与滤波算法的对照实验。
+
+\subsection{实验设置与代码修改}
+我们在现有的控制系统中引入了高斯白噪声（随机干扰）：
+\begin{itemize}
+    \item \textbf{被控对象端（Matlab）}：修改 \texttt{JointSfun.m} 与 \texttt{JointpSfun.m} 中的 Simulink 离散状态更新函数 \texttt{mdlUpdate}，分别在状态更新方程中加入强度为 $0.5$ 和 $0.05$ 的随机过程干扰（\texttt{randn()}）。
+    \item \textbf{控制端（Python）}：修改 \texttt{controller\_py3\_PID.py} 服务端脚本，在计算出的 PID 控制输出指令上叠加均值为 $0$、标准差为 $1.0$ 的高斯白噪声（\texttt{random.gauss(0, 1.0)}），以模拟网络抖动和指令失真。
+\end{itemize}
+
+\subsection{基础噪声与高频控制实验对比分析}
+\begin{enumerate}
+    \item \textbf{理想环境 vs. 基础噪声环境（20Hz 控制频率）}：
+    在无噪声环境下，PID 控制器能够提供极高精度的控制表现。注入噪声后，实际追踪轨迹（蓝线）在期望的红虚线周围出现了大量高频毛刺与抖动，局部产生偏差。但从宏观上看，系统并没有发散或彻底失控，证明了经典闭环控制机制在受到外部随机扰动时具备一定的鲁棒性底线。
+
+    \begin{figure}[H]
+        \centering
+        \begin{minipage}{0.48\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{../original.png}
+            \caption{理想无噪声环境仿真结果}
+        \end{minipage}\hfill
+        \begin{minipage}{0.48\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{../withNoise.png}
+            \caption{基础噪声环境 (20Hz) 仿真结果}
+        \end{minipage}
+    \end{figure}
+
+    \item \textbf{高控制频率（100Hz）的利与弊}：
+    在无噪声环境下，将采样与控制频率提升至 100Hz 能够降低相位滞后，使得控制器对误差的感知更敏锐，实际轨迹与期望正弦轨迹极其平滑地重合。然而，控制频率的提升大幅增加了微积分运算对信号波动的敏感度，同时带来了 5 倍的发包网络开销。
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.6\linewidth]{../highFreq.png}
+        \caption{高频控制 (100Hz) 无噪声仿真结果}
+    \end{figure}
+
+    \item \textbf{高频控制（100Hz）+ 双重噪声的极限挑战}：
+    在极限混合实验中，实际运动轨迹呈现出了极度密集且剧烈的锯齿状震荡。由于控制周期缩小了 5 倍，PID 微分项（D项）将微小的高斯噪声瞬间放大了几十倍，输出了剧烈交变的抖动。这种现象在真实机械中会导致严重的执行器震动与发热，证明盲目提高控制频率会放大噪声的破坏力。
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.6\linewidth]{../withNoise_highFreq.png}
+        \caption{高频控制 (100Hz) + 双重噪声仿真结果}
+    \end{figure}
+\end{enumerate}
+
+\subsection{滤波算法在降噪中的应用与控制理论瓶颈}
+为解决高频噪声带来的毁灭性抖振，我们在 Python 控制器中引入了滤波机制：
+\begin{itemize}
+    \item \textbf{一阶低通滤波器}：引入滤波器（$\alpha = 0.1$）后，高频“毛刺”被有效抹平，成功安抚了微分项，避免了机械结构的震荡。但由于滤波器只采信 $10\%$ 的当前误差，带来了不可忽视的相位延迟，系统响应变迟钝，在波峰波谷处导致了严重的超调。
+    \item \textbf{卡尔曼滤波器}：引入带有 2D 匀速运动学模型的卡尔曼滤波后，同样成功消除了高频抖振，但依然存在明显的相位滞后与巨大超调。原因在于模型误差以及为了压制强噪声而导致的卡尔曼增益过小。
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../withFilter.png}
+        \caption{引入一阶低通滤波器后的结果}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{../withKalman.png}
+        \caption{引入卡尔曼滤波器后的结果}
+    \end{minipage}
+\end{figure}
+
+\textbf{实验结论与建议}：单纯在接收端（控制器侧）做滤波，只要噪声足够大，必然要以牺牲相位（产生延迟）来换取平滑。要在带噪声的信息物理系统（CPS）中获得良好的追踪效果，必须在滤波强度与控制频率间寻找平衡。此外，需重新整定原本的 PID 参数，或者引入前馈控制（Feedforward）与模型预测控制（MPC），利用未来轨迹的预测来主动抵消相位滞后。
+
+\end{document}
